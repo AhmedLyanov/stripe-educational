@@ -1,5 +1,6 @@
 const express = require("express");
 const cors = require("cors");
+const path = require('path')
 const mongoose = require("mongoose");
 require("dotenv").config();
 const router = require("./routes/index");
@@ -11,7 +12,7 @@ app.use(cors({
   origin: '*'
 }));
 app.use("/auth", router);
-
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')))
 
 app.get("/", (req, res) => {
   res.status(200).json({ message: "Worked!" });
@@ -19,7 +20,7 @@ app.get("/", (req, res) => {
 
 
 app.listen(PORT, () => {
-  mongoose.connect("mongodb://localhost:27017/")
+  mongoose.connect(process.env.MONGODB_CONNECT)
   .then(() => console.log('DB connected'))
   .catch(() => console.error("Error connected"))
   console.log(`Server started, port:${PORT}`);

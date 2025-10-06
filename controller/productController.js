@@ -1,16 +1,17 @@
-const Product = require("../models/Product");
-const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY); 
+const Product = require("../models/Product.model");
+const stripe = require("stripe")(process.env.STRIPE_SECRET_KEY);
 
 class productController {
   async createProduct(req, res) {
     try {
       const { title, description, price } = req.body;
+      const image = req.file ? req.file.filename : null;
 
       if (!title || !description || !price) {
         return res.status(400).json({ message: "fill in all the fields" });
       }
 
-      const product = new Product({ title, description, price });
+      const product = new Product({ title, description, price, image });
       await product.save();
 
       res.status(201).json({
@@ -18,6 +19,9 @@ class productController {
         product,
       });
     } catch (error) {
+      if (req.file) {
+        fs.unlinkSync(req.file.path);
+      }
       console.error("Create product error:", error);
       return res.status(500).json({ message: "Internal server error" });
     }
@@ -37,36 +41,39 @@ class productController {
     }
   }
 
-
   async buyProduct(req, res) {
     try {
       const { productId } = req.body;
 
-  
       const product = await Product.findById(productId);
       if (!product) {
         return res.status(404).json({ message: "Product not found" });
       }
-
+      const imageUrl = product.image
+        ? `http:/localhost:5000/uploads/products/${
+            product.image
+          }`
+        : null;
       const session = await stripe.checkout.sessions.create({
-        payment_method_types: ['card'],
+        payment_method_types: ["card"],
         line_items: [
           {
             price_data: {
-              currency: 'usd',
+              currency: "usd",
               product_data: {
                 name: product.title,
                 description: product.description,
-                
+                ...(imageUrl && { images: [imageUrl] }),
               },
-              unit_amount: product.price * 100, 
+              unit_amount: product.price * 100,
             },
             quantity: 1,
           },
         ],
-        mode: 'payment',
-        success_url: 'http://localhost:3000/success?session_id={CHECKOUT_SESSION_ID}',
-        cancel_url: 'http://localhost:3000/cancel',
+        mode: "payment",
+        success_url:
+          "http://localhost:3000/success?session_id={CHECKOUT_SESSION_ID}",
+        cancel_url: "http://localhost:3000/cancel",
       });
 
       res.json({ id: session.id, url: session.url });
@@ -75,8 +82,6 @@ class productController {
       res.status(500).json({ message: error.message });
     }
   }
-
-  
 
   async checkPayment(req, res) {
     try {
